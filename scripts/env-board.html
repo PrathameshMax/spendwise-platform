@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpendWise release board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a release manager's board, calm and exact.
+   IDEA: a promotion ledger: each service is a row, each environment a column, read left to right.
+   PICTURE: the board itself, with identical builds joined by a run of the same tint.
+   COLOUR and TYPE: white and ink, prussian for "same as the left", carmine for warnings; Literata.
+   LAYOUT: title and four counts, then the full-width board; stacks per service on a phone. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--muted:light-dark(#5b6270,#9aa1ad);
+--line:light-dark(#e3e6eb,#262b34);--same:light-dark(#e9f1f8,#14263a);--blue:light-dark(#0b4f8a,#7fb6e8);--red:light-dark(#c1121f,#ff6b74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1340px;margin:0 auto}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:600;text-wrap:balance}
+.lede{color:var(--muted);margin:0 0 24px;max-width:70ch}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:28px}
+.stat{border-top:3px solid var(--ink);padding-top:8px}
+.stat b{font-size:32px;font-weight:600;display:block;line-height:1.1}.stat b small{font-size:16px;color:var(--muted);font-weight:400}
+.stat span{color:var(--muted);font-size:14px}.stat.pending{border-color:var(--red)}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{text-align:start;font-weight:600;font-size:14px;padding:10px 12px;border-bottom:2px solid var(--ink)}
+thead th:first-child{width:17%}
+tbody th{text-align:start;font-weight:600;padding:14px 12px;vertical-align:top;border-bottom:1px solid var(--line)}
+tbody th a{color:inherit;text-decoration:none}tbody th a:hover{text-decoration:underline}
+td{padding:12px;vertical-align:top;border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line)}
+td.same{background:var(--same)}td.same .ver{color:var(--blue)}
+td.none{color:var(--muted);font-style:italic}
+.ver{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.msg{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flag{display:inline-block;margin-top:6px;margin-inline-end:6px;font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 6px}
+.flag.warn{color:var(--red);border-color:var(--red)}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--muted);margin-top:18px}
+.sw{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-inline-end:6px;background:var(--same);border:1px solid var(--blue)}
+footer{color:var(--muted);font-size:13px;margin-top:28px}
+footer a{color:inherit}
+@media(max-width:760px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){
+  table{font-size:13px}thead{display:none}
+  tbody tr{display:grid;padding-block:8px;border-bottom:2px solid var(--ink)}
+  tbody th{border:0;padding:6px 0;font-size:17px}
+  td{display:flow-root;border:0;padding:6px 0 6px 4.5em;border-top:1px solid var(--line)}
+  td::before{content:attr(data-l);float:inline-start;width:4em;margin-inline-start:-4.5em;font-weight:600;color:var(--muted)}
+  td.same{background:none}td.same::after{content:"same as left";font-size:12px;color:var(--blue)}
+}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Where each SpendWise service is running</h1>
+  <p class="lede">The build in every environment, read left to right along the promotion path dev → sit → uat → prod. Shaded cells run exactly the same build as the environment to their left.</p>
+  <div class="stats">{{SUMMARY}}<div class="stat pending"><b>{{PENDING}}</b><span>awaiting prod release</span></div></div>
+  <table>
+    <thead><tr><th>Service</th><th>DEV</th><th>SIT</th><th>UAT</th><th>PROD</th></tr></thead>
+    <tbody>{{ROWS}}</tbody>
+  </table>
+  <div class="key">
+    <span><i class="sw"></i>same build as the environment on its left</span>
+    <span>v1.2.0 = released version · 4f2c9e1 = commit (not yet released)</span>
+    <span><b style="color:var(--red)">unverified</b>: the environment tag points at a different image than the recorded commit</span>
+  </div>
+  <footer>Generated <time datetime="{{GENERATED}}">{{GENERATED}}</time> from GitHub deployments, releases and GHCR image digests ·
+    <a href="environments.json">environments.json</a> ·
+    <a href="https://github.com/PrathameshMax/spendwise-platform/actions/workflows/env-board.yml">refresh</a></footer>
+</main>
+<script>
+{
+  const labels = ["Service", "DEV", "SIT", "UAT", "PROD"];
+  for (const row of document.querySelectorAll("tbody tr")) {
+    [...row.children].forEach((cell, i) => { if (cell.tagName === "TD") cell.dataset.l = labels[i]; });
+  }
+  const ago = (iso) => {
+    const s = (Date.now() - Date.parse(iso)) / 1000;
+    if (!isFinite(s)) return "";
+    if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " d ago";
+  };
+  for (const t of document.querySelectorAll("time[datetime]")) {
+    const iso = t.getAttribute("datetime");
+    if (!iso) continue;
+    t.title = new Date(iso).toLocaleString();
+    t.textContent = ago(iso);
+  }
+}
+</script>
+</body>
+</html>
